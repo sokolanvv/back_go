@@ -1,0 +1,23 @@
+services:
+  tdb:
+    image: timescale/timescaledb:2.24.0-pg17
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TIMESCALEDB_TELEMETRY: "off"
+    volumes:
+      - tdb_vol:/var/lib/postgresql/data
+      - ./certs:/certs:ro
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /var/lib/postgresql/certs && cp /certs/server.crt /certs/server.key /certs/root.crt /var/lib/postgresql/certs/ && chown -R postgres:postgres /var/lib/postgresql/certs && chmod 600 /var/lib/postgresql/certs/server.key && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/var/lib/postgresql/certs/server.crt -c ssl_key_file=/var/lib/postgresql/certs/server.key -c ssl_ca_file=/var/lib/postgresql/certs/root.crt"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required} -d ${POSTGRES_DB:?POSTGRES_DB is required}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  tdb_vol:
